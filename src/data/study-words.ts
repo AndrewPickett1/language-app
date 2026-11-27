@@ -20,7 +20,8 @@ const Rules: Record<StudyExercise, Rule> = {
   flashcards: { count: 10, repeatToFill: true },
   matching: { count: 5, min: 2, distinctMeanings: true },
   gender: { count: 10 },
-  review: { count: 10, min: 4 },
+  // One word per question in `ReviewPlan`, match pairs included (a review asks each word once).
+  review: { count: 15, min: 4 },
 };
 
 /** How many words a session of `exercise` asks at most. */

@@ -35,32 +35,27 @@ const Fits: Record<ReviewExercise, (word: LessonWord) => boolean> = {
   match: AnyWord,
 };
 
-/** With few words, a word can be asked up to this many times in one review. */
-const MaxUses = 2;
 /** A match finale needs at least this many pairs. */
 const MinPairs = 3;
 
 /**
  * Plans one round of the Daily Review on the learner's own words (`pool`). `selectStudyWords` picks which
  * words come up (rusty, recently missed and weaker words first), and `ReviewPlan` decides the exercises and
- * their order. Exercises with rules (Gender) get their words first; the others share the rest, and any word
- * left over is asked in the first exercise every word fits. A plan block with no words to ask is skipped.
+ * their order. Every word is asked once per round (only a wrong answer brings it back, at the end), match
+ * finale included. Exercises with rules (Gender) get their words first, the other questions share the rest,
+ * then the match finale takes words no question asked. Any word still left over is asked in the first
+ * exercise every word fits. A plan block with no words to ask is skipped.
  * `deck` is the language's whole word list, for wrong answers.
  */
 export function buildDailyReview(pool: LessonWord[], deck: LessonWord[], progress: Record<string, WordProgress>, language: Language): Step[] {
   const words = selectStudyWords('review', pool, progress);
-  const uses = new Map<string, number>();
+  const used = new Set<string>();
+  const unused = () => words.filter((w) => !used.has(w.id));
   const take = (exercise: ReviewExercise, count: number) => {
-    const out: LessonWord[] = [];
-    // Every fitting word once before any word twice, and never twice in one exercise.
-    for (let pass = 0; pass < MaxUses && out.length < count; pass++) {
-      for (const word of words) {
-        if (out.length >= count) break;
-        if (!Fits[exercise](word) || (uses.get(word.id) ?? 0) !== pass || out.includes(word)) continue;
-        out.push(word);
-        uses.set(word.id, pass + 1);
-      }
-    }
+    const out = unused()
+      .filter(Fits[exercise])
+      .slice(0, count);
+    for (const word of out) used.add(word.id);
     return out;
   };
 
@@ -70,17 +65,19 @@ export function buildDailyReview(pool: LessonWord[], deck: LessonWord[], progres
   for (const block of [...questions.filter((b) => !open(b)), ...questions.filter(open)]) {
     picked.set(block, take(block.exercise, block.count));
   }
+  const finale = ReviewPlan.find((b) => b.exercise === 'match');
+  let pairs = finale ? matchPairs(unused(), finale.count) : [];
+  if (pairs.length < MinPairs) pairs = [];
+  for (const word of pairs) used.add(word.id);
   const spill = questions.find(open);
-  const unused = words.filter((w) => !uses.has(w.id));
-  if (spill) picked.set(spill, [...(picked.get(spill) ?? []), ...unused]);
+  if (spill) picked.set(spill, [...(picked.get(spill) ?? []), ...unused()]);
 
   const steps: Step[] = [];
   let n = 0;
   const key = (kind: string) => `${kind}-${n++}`;
   for (const block of ReviewPlan) {
     if (block.exercise === 'match') {
-      const pairs = matchPairs(words, block.count);
-      if (pairs.length >= MinPairs) steps.push({ key: key('match'), kind: 'match', words: pairs });
+      if (pairs.length > 0) steps.push({ key: key('match'), kind: 'match', words: pairs });
       continue;
     }
     for (const word of shuffle(picked.get(block) ?? [])) {
