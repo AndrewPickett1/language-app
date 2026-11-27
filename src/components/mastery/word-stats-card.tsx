@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { CheckIcon } from '@/components/icons';
@@ -67,7 +67,7 @@ export function WordStatsCard({ word, progress, leading, trailing, style }: Prop
         {trailing}
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
+      <View style={{ flex: 1, minHeight: 0, gap: 10 }}>
         <Section fill={p.paper} style={{ gap: Space[2] }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Space[2] }}>
             <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} color={p.onBright} style={{ flexShrink: 1, fontFamily: Font.display700, fontSize: 30, lineHeight: 34 }}>
@@ -127,8 +127,7 @@ export function WordStatsCard({ word, progress, leading, trailing, style }: Prop
         )}
 
         <RecentAnswers progress={progress} />
-      </ScrollView>
-
+      </View>
     </Panel>
   );
 }
