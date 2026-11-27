@@ -21,13 +21,15 @@ type Props = {
   options: LessonWord[];
   retry?: boolean;
   onAnswer: (right: boolean, feedback: Feedback) => void;
+  /** Listen & pick shows a "Can't listen now" button that calls this, so the screen can swap the question. */
+  onCantListen?: () => void;
 };
 
 /**
  * The three pick-one exercises. Pick the meaning: French on a card, English tiles. Pick the word:
  * English in a sky bubble, French tiles that speak when tapped. Listen & pick: a capsule plays the word.
  */
-export function ChoiceQuiz({ kind, word, options, retry, onAnswer }: Props) {
+export function ChoiceQuiz({ kind, word, options, retry, onAnswer, onCantListen }: Props) {
   const p = usePalette();
   const { language } = useLanguage();
   const [sel, setSel] = useState<string | null>(null);
@@ -104,6 +106,13 @@ export function ChoiceQuiz({ kind, word, options, retry, onAnswer }: Props) {
           </>
         )}
         {kind === 'listen' && <ListenCapsule text={said} />}
+        {kind === 'listen' && onCantListen && !answered && (
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={onCantListen}>
+            <Txt variant="label" color={p.inkMuted} style={{ textDecorationLine: 'underline' }}>
+              Can&apos;t listen now
+            </Txt>
+          </Pressable>
+        )}
       </View>
 
       <View

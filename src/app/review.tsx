@@ -13,7 +13,7 @@ import { StreakPopup } from '@/components/streak-popup';
 import { Panel, PillButton } from '@/components/sticker';
 import { Txt } from '@/components/text';
 import { buildDailyReview } from '@/data/daily-review';
-import { RetryKinds, type LessonWord, type Step } from '@/data/lesson';
+import { RetryKinds, withoutListening, type LessonWord, type Step } from '@/data/lesson';
 import { useGame } from '@/state/game';
 import { useLanguage } from '@/state/language';
 import { useLotto } from '@/state/lotto';
@@ -174,7 +174,7 @@ function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
         />
 
         {(step.kind === 'meaning' || step.kind === 'pick' || step.kind === 'listen') && (
-          <ChoiceQuiz key={step.key} kind={step.kind} word={step.word} options={step.options} retry={step.retry} onAnswer={answer} />
+          <ChoiceQuiz key={step.key} kind={step.kind} word={step.word} options={step.options} retry={step.retry} onAnswer={answer} onCantListen={() => setSteps((s) => withoutListening(s, index))} />
         )}
         {step.kind === 'gender' && <GenderPick key={step.key} noun={step.noun} indefinite={step.indefinite} ruleFirst={false} onAnswer={answer} />}
         {step.kind === 'match' && (

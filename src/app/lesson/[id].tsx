@@ -21,7 +21,7 @@ import { StreakPopup } from '@/components/streak-popup';
 import { PillButton } from '@/components/sticker';
 import { Txt } from '@/components/text';
 import type { LanguageCode } from '@/data/languages';
-import { buildLesson, RetryKinds, type LessonWord, type Step } from '@/data/lesson';
+import { buildLesson, RetryKinds, withoutListening, type LessonWord, type Step } from '@/data/lesson';
 import { Pronouns } from '@/data/pronouns';
 import { buildVerbLesson, isVerbModule, verbDrill, type VerbDrill } from '@/data/verb-lesson';
 import { useLanguage } from '@/state/language';
@@ -228,7 +228,7 @@ function LessonSession({ lesson, deck, drills }: { lesson: Lesson; deck: LessonW
           <VerbIntro key={step.key} verb={step.verb} onDone={advance} />
         )}
         {(step.kind === 'meaning' || step.kind === 'pick' || step.kind === 'listen') && (
-          <ChoiceQuiz key={step.key} kind={step.kind} word={step.word} options={step.options} retry={step.retry} onAnswer={answer} />
+          <ChoiceQuiz key={step.key} kind={step.kind} word={step.word} options={step.options} retry={step.retry} onAnswer={answer} onCantListen={() => setSteps((s) => withoutListening(s, index))} />
         )}
         {step.kind === 'gender' && (
           <GenderPick key={step.key} noun={step.noun} indefinite={step.indefinite} ruleFirst={teachesArticles && index === firstGender} onAnswer={answer} />

@@ -25,6 +25,14 @@ export type Step = StepBase &
 /** Steps that can be answered wrong and come back at the end. */
 export const RetryKinds: Step['kind'][] = ['meaning', 'pick', 'listen', 'gender', 'form'];
 
+/**
+ * For a learner who can't listen right now: every Listen & pick from `from` on becomes Pick the word on the
+ * same word. Both show the word in French tiles, so the options carry over.
+ */
+export function withoutListening(steps: Step[], from: number): Step[] {
+  return steps.map((step, i) => (i >= from && step.kind === 'listen' ? { ...step, key: `${step.key}-pick`, kind: 'pick' } : step));
+}
+
 /** Words are met three at a time, each group followed by a meaning quiz on it. */
 const GroupSize = 3;
 const PickCount = 4;
