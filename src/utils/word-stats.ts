@@ -7,10 +7,10 @@ import { supabase } from '@/utils/supabase';
  *
  *   recognition — picking from options: Pick the meaning, Pick the word, Match pairs, Gender pick, Flashcards, Matching, Gender
  *   recall      — Listen & pick
- *   production  — typing or building the word
+ *   production  — typing or building the word: Build the sentence (in the Daily Review)
  *
- * TODO: nothing sends `production` yet, so no word can pass the "typed or built it twice" rule and no one
- * can master a word. Send it from Spelling (and Build the sentence) once those exercises exist.
+ * TODO: only Build the sentence sends `production`, and only for words with a sentence, so most words can't
+ * pass the "typed or built it twice" rule yet. Send it from Spelling too once that exercise exists.
  */
 export type AnswerKind = 'recognition' | 'recall' | 'production';
 

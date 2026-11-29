@@ -1,5 +1,6 @@
 import type { ConjugateQuestion } from '@/data/conjugate';
 import type { Language } from '@/data/languages';
+import type { SentenceQuestion } from '@/data/sentence-builder';
 import type { Word } from '@/data/words';
 import { withArticle } from '@/utils/gender-nouns';
 
@@ -22,10 +23,11 @@ export type Step = StepBase &
     | { kind: 'gender'; noun: LessonWord; indefinite: boolean }
     | { kind: 'match'; words: LessonWord[] }
     | { kind: 'conjugate'; question: ConjugateQuestion }
+    | { kind: 'sentence'; word: LessonWord; question: SentenceQuestion }
   );
 
 /** Steps that can be answered wrong and come back at the end. */
-export const RetryKinds: Step['kind'][] = ['meaning', 'pick', 'listen', 'gender', 'form', 'conjugate'];
+export const RetryKinds: Step['kind'][] = ['meaning', 'pick', 'listen', 'gender', 'form', 'conjugate', 'sentence'];
 
 /**
  * For a learner who can't listen right now: every Listen & pick from `from` on becomes Pick the word on the

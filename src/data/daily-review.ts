@@ -2,12 +2,11 @@ import { buildConjugateRound } from '@/data/conjugate';
 import type { Language } from '@/data/languages';
 import { display, distractors, elides, gloss, isGendered, MatchPairs, shuffle, type LessonWord, type Step } from '@/data/lesson';
 import { Pronouns } from '@/data/pronouns';
-import { selectStudyWords } from '@/data/study-words';
+import { buildable, buildSentenceQuestion, type Sentence } from '@/data/sentence-builder';
 import type { StoredForm } from '@/utils/conjugations';
-import type { WordProgress } from '@/utils/word-progress';
 
 /** The exercises a Daily Review can use. Each is a lesson step type, drawn by the same components. */
-export type ReviewExercise = 'meaning' | 'listen' | 'gender' | 'conjugate' | 'pick' | 'match';
+export type ReviewExercise = 'meaning' | 'listen' | 'gender' | 'conjugate' | 'pick' | 'sentence' | 'match';
 
 type Block = {
   exercise: ReviewExercise;
@@ -25,19 +24,24 @@ export const ReviewPlan: Block[] = [
   { exercise: 'gender', count: 2 },
   { exercise: 'conjugate', count: 2 },
   { exercise: 'pick', count: 3 },
+  { exercise: 'sentence', count: 2 },
   { exercise: 'match', count: MatchPairs },
 ];
 
 const AnyWord = () => true;
 
-/** Which words an exercise can ask. Gender needs a masculine or feminine noun, and Conjugate a verb with stored forms. */
-function fitsFor(verbForms: Map<string, StoredForm[]>): Record<ReviewExercise, (word: LessonWord) => boolean> {
+/**
+ * Which words an exercise can ask. Gender needs a masculine or feminine noun, Conjugate a verb with stored forms,
+ * and Build the sentence a word with a sentence to build.
+ */
+function fitsFor(verbForms: Map<string, StoredForm[]>, sentences: Map<string, Sentence[]>): Record<ReviewExercise, (word: LessonWord) => boolean> {
   return {
     meaning: AnyWord,
     listen: AnyWord,
     gender: isGendered,
     conjugate: (word) => word.type === 'Verb' && verbForms.has(word.id),
     pick: AnyWord,
+    sentence: (word) => (sentences.get(word.id) ?? []).some(buildable),
     match: AnyWord,
   };
 }
@@ -46,24 +50,25 @@ function fitsFor(verbForms: Map<string, StoredForm[]>): Record<ReviewExercise, (
 const MinPairs = 3;
 
 /**
- * Plans one round of the Daily Review on the learner's own words (`pool`). `selectStudyWords` picks which
- * words come up (rusty, recently missed and weaker words first), and `ReviewPlan` decides the exercises and
- * their order. Every word is asked once per round (only a wrong answer brings it back, at the end), match
- * finale included. Exercises with rules (Gender, Conjugate) get their words first, the other questions share the rest,
- * then the match finale takes words no question asked. Any word still left over is asked in the first
- * exercise every word fits. A plan block with no words to ask is skipped.
- * `deck` is the language's whole word list, for wrong answers, and `verbForms` the stored forms of the learner's
- * verbs (`fetchVerbForms`), for Conjugate. Without them the Conjugate block is skipped.
+ * Plans one round of the Daily Review on `words`, the learner's words already picked for it by
+ * `selectStudyWords('review', …)` (rusty, recently missed and weaker words first). `ReviewPlan` decides the exercises
+ * and their order. Every word is asked once per round (only a wrong answer brings it back, at the end), match
+ * finale included. Exercises with rules (Gender, Conjugate, Build the sentence) get their words first, the other
+ * questions share the rest, then the match finale takes words no question asked. Any word still left over is asked
+ * in the first exercise every word fits, so a word with no sentence is asked another way. A plan block with no
+ * words to ask is skipped.
+ * `deck` is the language's whole word list, for wrong answers, `verbForms` the stored forms of the learner's
+ * verbs (`fetchVerbForms`), for Conjugate, and `sentences` the round's words' sentences (`fetchSentences`), for
+ * Build the sentence. Without them those blocks are skipped.
  */
 export function buildDailyReview(
-  pool: LessonWord[],
+  words: LessonWord[],
   deck: LessonWord[],
-  progress: Record<string, WordProgress>,
   language: Language,
-  verbForms: Map<string, StoredForm[]>
+  verbForms: Map<string, StoredForm[]>,
+  sentences: Map<string, Sentence[]>
 ): Step[] {
-  const Fits = fitsFor(verbForms);
-  const words = selectStudyWords('review', pool, progress);
+  const Fits = fitsFor(verbForms, sentences);
   const used = new Set<string>();
   const unused = () => words.filter((w) => !used.has(w.id));
   const take = (exercise: ReviewExercise, count: number) => {
@@ -98,6 +103,13 @@ export function buildDailyReview(
     if (block.exercise === 'conjugate') {
       for (const question of buildConjugateRound(picked.get(block) ?? [], verbForms, Pronouns[language.code])) {
         steps.push({ key: key('conjugate'), kind: 'conjugate', question });
+      }
+      continue;
+    }
+    if (block.exercise === 'sentence') {
+      for (const word of shuffle(picked.get(block) ?? [])) {
+        const question = buildSentenceQuestion(word, sentences.get(word.id) ?? [], words, deck, language);
+        if (question) steps.push({ key: key('sentence'), kind: 'sentence', word, question });
       }
       continue;
     }

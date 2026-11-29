@@ -56,13 +56,13 @@ describe('sessionSize', () => {
     expect(sessionSize('matching')).toBe(5);
     expect(sessionSize('gender')).toBe(10);
     expect(sessionSize('conjugate')).toBe(10);
-    expect(sessionSize('review')).toBe(17);
+    expect(sessionSize('review')).toBe(19);
   });
 });
 
 describe('selectStudyWords', () => {
   it('asks at most the session size', () => {
-    expect(selectStudyWords('review', words(30), {})).toHaveLength(17);
+    expect(selectStudyWords('review', words(30), {})).toHaveLength(19);
     expect(selectStudyWords('gender', words(30), {})).toHaveLength(10);
   });
 

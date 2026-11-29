@@ -24,7 +24,7 @@ const Rules: Record<StudyExercise, Rule> = {
   // need their forms drilled, so they fill the round after the unmastered ones.
   conjugate: { count: 10, min: 10, repeatToFill: 10 },
   // One word per question in `ReviewPlan`, match pairs included (a review asks each word once).
-  review: { count: 17, min: 4 },
+  review: { count: 19, min: 4 },
 };
 
 /** How many words a session of `exercise` asks at most. */

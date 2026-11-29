@@ -75,6 +75,7 @@ export function askedWords(steps: Step[]): LessonWord[] {
       case 'pick':
       case 'listen':
       case 'form':
+      case 'sentence':
         return [s.word];
       case 'gender':
         return [s.noun];
