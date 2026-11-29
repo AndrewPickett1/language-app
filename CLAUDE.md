@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Lingo Lotto is a gachapon language-learning game (Expo SDK 57, Expo Router, React 19, React Compiler on, typed routes on). Every word you learn pops out of a capsule as a collectible card. Only Spanish has a word deck today.
+Lingo Lotto is a gachapon language-learning game (Expo SDK 58, Expo Router, React 19, React Compiler on, typed routes on). Every word you learn pops out of a capsule as a collectible card. Only Spanish has a word deck today.
 
 ## Commands
 
@@ -16,9 +16,11 @@ The project uses npm (`package-lock.json`), so use `npx`, not `bunx`.
 npx expo start         # dev server (npm run ios / android / web)
 npx expo lint          # lint (eslint-config-expo flat config)
 npx tsc --noEmit       # typecheck
+npm test               # unit tests (Jest, jest-expo preset); npm run test:watch to rerun on save
+npm run test:db        # database tests
 ```
 
-There is no app test runner. `npm run test:db` runs the database tests in `supabase/tests/` against an in-process Postgres (PGlite).
+`npm test` runs the Jest unit tests, `src/**/*.test.ts` next to the code they test (never under `src/app/`, where every file is a route). They cover the pure logic in `src/data/`, building inputs with the helpers in `src/test/fixtures.ts`. `jest.setup.ts` mocks `@/utils/supabase`, so tests never reach the network. Those modules shuffle with `Math.random`, so tests check what always holds (sizes, each word asked once, the answer among the options) rather than an exact order. `npm run test:db` runs the database tests in `supabase/tests/` against an in-process Postgres (PGlite).
 
 ## Environment
 
