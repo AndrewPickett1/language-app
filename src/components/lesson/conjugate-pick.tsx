@@ -71,8 +71,8 @@ export function ConjugatePick({ question: q, retry, onAnswer }: Props) {
               borderWidth: Stroke[2],
               borderRadius: 20,
             }}>
-            <View style={{ paddingVertical: 2, paddingHorizontal: 10, backgroundColor: p.white, borderColor: p.line, borderWidth: Stroke[1], borderRadius: Radius.pill }}>
-              <Txt color={p.onBright} style={{ fontFamily: Font.body900, fontSize: 11, lineHeight: 14, letterSpacing: 0.66 }}>
+            <View style={{ paddingVertical: 5, paddingHorizontal: 16, backgroundColor: p.white, borderColor: p.line, borderWidth: Stroke[2], borderRadius: Radius.pill }}>
+              <Txt color={p.onBright} style={{ fontFamily: Font.body900, fontSize: 16, lineHeight: 20, letterSpacing: 0.96 }}>
                 {tense.toUpperCase()}
               </Txt>
             </View>
