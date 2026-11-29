@@ -3,7 +3,7 @@ import { Children, Fragment, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { Capsule } from '@/components/art/capsule';
-import { CameraIcon, ChevronIcon, FlameIcon, HelpIcon, LeaderboardIcon, MailIcon, PersonIcon, SpeakerIcon } from '@/components/icons';
+import { CameraIcon, ChevronIcon, FlameIcon, HelpIcon, LeaderboardIcon, MailIcon, PersonIcon, SpeakerIcon, WordIcon } from '@/components/icons';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { Panel, RoundButton, Sticker } from '@/components/sticker';
 import { Switch } from '@/components/switch';
@@ -21,7 +21,7 @@ const DangerText = '#c42f2f';
 
 export default function ProfileScreen() {
   const p = usePalette();
-  const { name, email, initials, settings, setSetting } = useProfile();
+  const { name, email, initials, settings, setSetting, allowProfanity, setAllowProfanity } = useProfile();
   const { signOut } = useAuth();
   const { collected } = useGame();
   const { streak } = useStreak();
@@ -107,6 +107,12 @@ export default function ProfileScreen() {
           <Row icon={<SpeakerIcon color={p.onBright} fill={p.paper} size={16} />} iconFill={p.sunshine} label="Sound effects">
             <Switch accessibilityLabel="Sound effects" value={settings.soundEffects} onValueChange={toggle('soundEffects')} />
           </Row>
+          {/* Only once the learner has been asked, so null hides it. */}
+          {allowProfanity !== null && (
+            <Row icon={<WordIcon color={p.onBright} size={16} />} iconFill={p.pink} label="Allow Profanity">
+              <Switch accessibilityLabel="Allow Profanity" value={allowProfanity} onValueChange={setAllowProfanity} />
+            </Row>
+          )}
         </Group>
 
         <Group title="Notifications">

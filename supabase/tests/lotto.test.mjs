@@ -38,6 +38,7 @@ const Stubs = `
     user_id uuid not null references auth.users (id),
     word_id bigint references public.words (id)
   );
+  create table public.profiles (id uuid primary key references auth.users (id), allow_profanity boolean);
 
   create table public.lotto_state (
     user_id uuid primary key references auth.users (id) on delete cascade,
@@ -74,15 +75,19 @@ async function setup() {
   await db.exec(Stubs);
   await db.exec(`insert into auth.users values ('${A}'), ('${B}');`);
   await db.exec(migration('20261111120000_lotto_guarantees.sql'));
+  await db.exec(migration('20261129130000_words_profane.sql'));
   // Supabase grants table access to the API roles by default; RLS is what limits it.
   await db.exec(`grant all on public.user_words, public.words, public.lotto_state to anon, authenticated;`);
-  // Spanish has every rarity but Ultra Rare, plus a word that can't be pulled. French has no words.
+  // Spanish has every rarity, plus a word that can't be pulled, but its only Ultra Rare word is profane.
+  // French has no words, and German has only a profane one.
   await db.exec(`
-    insert into public.language values (1, 'Spanish'), (2, 'French');
+    insert into public.language values (1, 'Spanish'), (2, 'French'), (3, 'German');
     insert into public.words (id, word, rarity, language_id, lotto_eligible) values
       (1, 'el gato', 'Common', 1, true), (2, 'la casa', 'Common', 1, true),
       (3, 'el perro', 'Uncommon', 1, true), (4, 'el cielo', 'Rare', 1, true),
       (5, 'la mariposa', 'Super Rare', 1, true), (6, 'el', 'Common', 1, false);
+    insert into public.words (id, word, rarity, language_id, profane) values
+      (7, 'la mierda', 'Ultra Rare', 1, true), (8, 'die Scheiße', 'Common', 3, true);
   `);
   return db;
 }
@@ -216,7 +221,7 @@ test('the highest guarantee is used first', async () => {
 test('a guaranteed rarity with no words falls back to the nearest one', async () => {
   const db = await setup();
   await setPulls(db, A, 1);
-  // Spanish has no Ultra Rare words, so Super Rare is the nearest.
+  // Spanish's only Ultra Rare word is profane, so Super Rare is the nearest.
   await grant(db, A, 'Ultra Rare');
   const r = await spend(db, A);
   assert.equal(r.guarantee_used, 'Ultra Rare');
@@ -230,6 +235,51 @@ test('a guarantee only affects its own learner', async () => {
   const { rows } = await as(db, B, `select * from public.lotto_guarantees`);
   assert.equal(rows.length, 0);
   assert.equal((await as(db, A, `select * from public.lotto_guarantees`)).rows.length, 1);
+});
+
+// ---- Profane words ----
+
+async function allowProfanity(db, user, on) {
+  await db.query(
+    `insert into public.profiles (id, allow_profanity) values ($1, $2) on conflict (id) do update set allow_profanity = $2`,
+    [user, on]
+  );
+}
+
+test('profane words are left out unless the learner allows them', async () => {
+  const db = await setup();
+  await setPulls(db, A, 3);
+  // No profiles row, then null, then false: German's only word is profane, so there's nothing to pull.
+  await assert.rejects(spend(db, A, 'German'), /NO_WORDS/);
+  await allowProfanity(db, A, null);
+  await assert.rejects(spend(db, A, 'German'), /NO_WORDS/);
+  await allowProfanity(db, A, false);
+  await assert.rejects(spend(db, A, 'German'), /NO_WORDS/);
+  assert.equal((await state(db, A)).current_lotto_pulls, 3);
+
+  await allowProfanity(db, A, true);
+  assert.equal(Number((await spend(db, A, 'German')).word_id), 8);
+});
+
+test('a learner who allows profanity can get a profane word from a guarantee', async () => {
+  const db = await setup();
+  await setPulls(db, A, 1);
+  await allowProfanity(db, A, true);
+  await grant(db, A, 'Ultra Rare');
+  assert.equal(Number((await spend(db, A)).word_id), 7);
+});
+
+test("one learner's setting doesn't let another get profane words", async () => {
+  const db = await setup();
+  await allowProfanity(db, A, true);
+  await setPulls(db, B, 1);
+  await assert.rejects(spend(db, B, 'German'), /NO_WORDS/);
+});
+
+test('words are not profane by default', async () => {
+  const db = await setup();
+  const { rows } = await db.query(`select count(*)::int n from public.words where not profane`);
+  assert.equal(rows[0].n, 6);
 });
 
 // ---- Grants ----
