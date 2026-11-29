@@ -15,11 +15,6 @@ import { Radius, Space, Stroke } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 import type { WordChange } from '@/utils/word-stats';
 
-/** True when an answer moved the word's strength or stage. */
-export function hasChanged(c: WordChange) {
-  return c.newStrength !== c.oldStrength || c.newStage !== c.oldStage || c.newlyMastered;
-}
-
 type Props = {
   /** "Level 1 · Top 10 nouns". */
   heading: string;

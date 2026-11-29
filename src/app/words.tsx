@@ -16,6 +16,7 @@ import { applyWordFilters, isFiltered, nextColumnSort, useWordFilters, type Word
 import { Font } from '@/theme/fonts';
 import { Radius, Space, Stroke } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
+import { containsMatch, fold, shownMeaning } from '@/utils/search';
 
 const Columns = [37, 29, 20, 14];
 const Headers: [WordColumn, string, string][] = [
@@ -44,7 +45,7 @@ export default function WordsScreen() {
   const filtered = applyWordFilters(words, filters, collected, progress);
   // Searches the shown word and meaning anywhere, ignoring case and accents.
   const needle = fold(query.trim());
-  const rows = needle ? filtered.filter((w) => fold(bareWord(w.word)).includes(needle) || fold(shownMeaning(w.meaning)).includes(needle)) : filtered;
+  const rows = needle ? filtered.filter((w) => containsMatch(w, needle)) : filtered;
   const typeFill: Record<WordType, string> = { Noun: p.sunshineSoft, Verb: p.skySoft, Adjective: p.pinkSoft };
   const count = loading && words.length === 0 ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'word' : 'words'}${isFiltered(filters) ? '' : ' collected'}`;
 
@@ -244,18 +245,6 @@ export default function WordsScreen() {
       </View>
     </Screen>
   );
-}
-
-function shownMeaning(meaning: string) {
-  return meaning.replace(/^the /, '');
-}
-
-/** Lowercases and strips accents one character at a time, so indexes still line up with the original text. */
-function fold(s: string) {
-  return s
-    .split('')
-    .map((c) => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().charAt(0) || c)
-    .join('');
 }
 
 /** Marks the first match of `needle` in `text`. Nest inside a `Txt` so the rest keeps its style. */

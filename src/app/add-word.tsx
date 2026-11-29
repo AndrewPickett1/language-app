@@ -14,6 +14,7 @@ import { useStreak } from '@/state/streak';
 import { Font } from '@/theme/fonts';
 import { Radius, Space, Stroke, shadowPop } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
+import { matchesPrefix, normalize } from '@/utils/search';
 import { fetchDeck } from '@/utils/word-rows';
 
 type Deck = { language: string; words: Word[]; error: string | null };
@@ -56,7 +57,7 @@ export default function AddWordScreen() {
   const owned = new Set(collected);
   const q = normalize(query);
   // Nothing shows until the learner starts typing.
-  const results = q ? (current?.words ?? []).filter((w) => matches(w, q)) : [];
+  const results = q ? (current?.words ?? []).filter((w) => matchesPrefix(w, q)) : [];
   const typeFill: Record<WordType, string> = { Noun: p.sunshineSoft, Verb: p.skySoft, Adjective: p.pinkSoft };
   const listTitle = !q ? '' : !current ? 'Loading…' : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`;
 
@@ -260,14 +261,3 @@ function pill(line: string) {
 }
 
 const pillText = { fontFamily: Font.body900, fontSize: 11, lineHeight: 15 };
-
-/** Lower case without accents, so "arbol" finds "árbol". */
-function normalize(s: string) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
-
-/** Matches the start of the word (with or without its article) or of the English meaning (with or without "to"/"the"). */
-function matches(w: Word, q: string) {
-  const meaning = normalize(w.meaning);
-  return [normalize(w.word), normalize(bareWord(w.word)), meaning, meaning.replace(/^(to|the|a|an) /, '')].some((s) => s.startsWith(q));
-}

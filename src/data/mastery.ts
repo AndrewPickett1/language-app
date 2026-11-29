@@ -1,5 +1,6 @@
 import { Bright, Fixed, Themes } from '@/theme/tokens';
 import type { WordProgress } from '@/utils/word-progress';
+import type { WordChange } from '@/utils/word-stats';
 
 /**
  * How well the learner knows a word. The server works it out from strength (0–100, fading over time):
@@ -103,6 +104,38 @@ export function masteryTip(rules: MasteryRule[]): string {
   if (left.length === 1) return `One step left: ${left[0].lastStep} to master it!`;
   if (left.length === 0) return 'Answer it once more to master it!';
   return 'Keep practising, and come back tomorrow. A right answer on a new day counts extra.';
+}
+
+/** True when an answer moved the word's strength or stage. */
+export function hasChanged(c: WordChange) {
+  return c.newStrength !== c.oldStrength || c.newStage !== c.oldStage || c.newlyMastered;
+}
+
+/** Every this many mastered words earns a guaranteed Rare pull. Matches the server. */
+export const GuaranteeEvery = 10;
+
+/** What mastering this word earned, worked out from a `record_word_results` summary. */
+export type MasteryReward = {
+  /** The pull for mastering it. False when pulls were already full. */
+  pull: boolean;
+  /** This word reached a multiple of 10 mastered words. */
+  guarantee: boolean;
+  /** Mastered words in total, counting this one. */
+  total: number;
+};
+
+/**
+ * Splits a summary's rewards across the words it mastered, in order: the first `pullsGranted` words got a
+ * pull, and a word that brought the total to a multiple of 10 got the guaranteed Rare.
+ */
+export function masteryRewards(mastered: string[], summary: { pullsGranted: number; guaranteesGranted: number; masteredTotal: number }): Record<string, MasteryReward> {
+  const rewards: Record<string, MasteryReward> = {};
+  const start = summary.masteredTotal - mastered.length;
+  mastered.forEach((id, i) => {
+    const total = start + i + 1;
+    rewards[id] = { pull: i < summary.pullsGranted, guarantee: summary.guaranteesGranted > 0 && total % GuaranteeEvery === 0, total };
+  });
+  return rewards;
 }
 
 const DayMs = 24 * 60 * 60 * 1000;

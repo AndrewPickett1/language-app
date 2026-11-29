@@ -21,26 +21,13 @@ import { Foil, GrowFill } from '@/components/mastery/parts';
 import { PassedPills } from '@/components/mastery/word-stats-card';
 import { Panel, PillButton } from '@/components/sticker';
 import { Txt } from '@/components/text';
-import { HoloColors, masteryRules } from '@/data/mastery';
+import { GuaranteeEvery, HoloColors, masteryRules, type MasteryReward } from '@/data/mastery';
 import { RarityInfo } from '@/data/rarity';
 import type { Word } from '@/data/words';
 import { Font } from '@/theme/fonts';
 import { Fixed, Radius, Space, Stroke } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
 import { progressFor, type WordProgress } from '@/utils/word-progress';
-
-/** Every this many mastered words earns a guaranteed Rare pull. Matches the server. */
-const GuaranteeEvery = 10;
-
-/** What mastering this word earned, worked out from a `record_word_results` summary. */
-export type MasteryReward = {
-  /** The pull for mastering it. False when pulls were already full. */
-  pull: boolean;
-  /** This word reached a multiple of 10 mastered words. */
-  guarantee: boolean;
-  /** Mastered words in total, counting this one. */
-  total: number;
-};
 
 type Props = {
   word: Word;
@@ -198,18 +185,4 @@ export function MasteryMoment({ word, progress, reward, position, onNext, nextLa
       </SafeAreaView>
     </View>
   );
-}
-
-/**
- * Splits a summary's rewards across the words it mastered, in order: the first `pullsGranted` words got a
- * pull, and a word that brought the total to a multiple of 10 got the guaranteed Rare.
- */
-export function masteryRewards(mastered: string[], summary: { pullsGranted: number; guaranteesGranted: number; masteredTotal: number }): Record<string, MasteryReward> {
-  const rewards: Record<string, MasteryReward> = {};
-  const start = summary.masteredTotal - mastered.length;
-  mastered.forEach((id, i) => {
-    const total = start + i + 1;
-    rewards[id] = { pull: i < summary.pullsGranted, guarantee: summary.guaranteesGranted > 0 && total % GuaranteeEvery === 0, total };
-  });
-  return rewards;
 }

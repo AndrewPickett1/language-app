@@ -20,7 +20,7 @@ npm test               # unit tests (Jest, jest-expo preset); npm run test:watch
 npm run test:db        # database tests
 ```
 
-`npm test` runs the Jest unit tests, `src/**/*.test.ts` next to the code they test (never under `src/app/`, where every file is a route). They cover the pure logic in `src/data/`, building inputs with the helpers in `src/test/fixtures.ts`. `jest.setup.ts` mocks `@/utils/supabase`, so tests never reach the network. Those modules shuffle with `Math.random`, so tests check what always holds (sizes, each word asked once, the answer among the options) rather than an exact order. `npm run test:db` runs the database tests in `supabase/tests/` against an in-process Postgres (PGlite).
+`npm test` runs the Jest unit tests, `src/**/*.test.ts` next to the code they test (never under `src/app/`, where every file is a route). They cover the pure logic: `src/data/`, the My words filters (`src/state/word-filters.tsx`), the search matching both word screens use (`src/utils/search.ts`), the article rules in `src/utils/gender-nouns.ts`, and the row and timestamp parsing in `src/utils/word-rows.ts` and `src/utils/lotto.ts`. They build inputs with the helpers in `src/test/fixtures.ts`. Keep testable logic out of route files and out of components that load Reanimated (which needs native mocks under Jest): put it in `src/data/` or `src/utils/`. `jest.setup.ts` mocks `@/utils/supabase`, so tests never reach the network. The lesson modules shuffle with `Math.random`, so tests check what always holds (sizes, each word asked once, the answer among the options) rather than an exact order. `npm run test:db` runs the database tests in `supabase/tests/` against an in-process Postgres (PGlite).
 
 ## Environment
 
