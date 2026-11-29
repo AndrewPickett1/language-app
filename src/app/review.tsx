@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { LottoMascot } from '@/components/art/lotto-mascot';
 import { CheckIcon } from '@/components/icons';
 import { ChoiceQuiz } from '@/components/lesson/choice-quiz';
+import { ConjugatePick } from '@/components/lesson/conjugate-pick';
 import { GenderPick } from '@/components/lesson/gender-pick';
 import { MatchPairs } from '@/components/lesson/match-pairs';
 import { FeedbackSheet, type Feedback } from '@/components/lesson/shared';
@@ -22,6 +23,7 @@ import { useStreak } from '@/state/streak';
 import { Font } from '@/theme/fonts';
 import { Radius, Space, Stroke } from '@/theme/tokens';
 import { usePalette } from '@/theme/use-palette';
+import { fetchVerbForms, type StoredForm } from '@/utils/conjugations';
 import type { DailyReviewRow } from '@/utils/daily-review';
 import { fetchLessonDeck } from '@/utils/modules';
 import type { WordProgress } from '@/utils/word-progress';
@@ -34,8 +36,13 @@ export default function ReviewScreen() {
   const { language } = useLanguage();
   const myWords = useMyWords();
   const [deck, setDeck] = useState<{ language: string; words: LessonWord[] }>();
+  const [verbForms, setVerbForms] = useState<{ ids: string; forms: Map<string, StoredForm[]> }>();
   // Practice more starts a fresh round, with newly picked words.
   const [round, setRound] = useState(0);
+  const verbIds = myWords.words
+    .filter((w) => w.type === 'Verb')
+    .map((w) => w.id)
+    .join(',');
 
   useEffect(() => {
     let live = true;
@@ -50,7 +57,21 @@ export default function ReviewScreen() {
     };
   }, [language.name]);
 
-  if (myWords.loading || deck?.language !== language.name) {
+  useEffect(() => {
+    if (myWords.loading) return;
+    let live = true;
+    // Only Conjugate needs the forms, so if they fail to load the review just goes without it.
+    fetchVerbForms(verbIds ? verbIds.split(',') : [])
+      .catch(() => new Map<string, StoredForm[]>())
+      .then((forms) => {
+        if (live) setVerbForms({ ids: verbIds, forms });
+      });
+    return () => {
+      live = false;
+    };
+  }, [verbIds, myWords.loading]);
+
+  if (myWords.loading || deck?.language !== language.name || verbForms?.ids !== verbIds) {
     return <ReviewMessage title="Mixing it up…" detail={`Getting your ${language.name} review ready.`} loading />;
   }
   if (myWords.error && myWords.words.length === 0) {
@@ -63,13 +84,19 @@ export default function ReviewScreen() {
   // My words flattens the database's word type, so each word's kind comes from the deck.
   const kinds = new Map(deck.words.map((w) => [w.id, w.kind]));
   const pool: LessonWord[] = myWords.words.map((w) => ({ ...w, kind: kinds.get(w.id) ?? w.type }));
-  return <ReviewSession key={round} pool={pool} deck={deck.words} progress={myWords.progress} onAgain={() => setRound((r) => r + 1)} />;
+  return <ReviewSession key={round} pool={pool} deck={deck.words} verbForms={verbForms.forms} progress={myWords.progress} onAgain={() => setRound((r) => r + 1)} />;
 }
 
 type Stats = { combo: number; best: number; right: number; total: number };
-type SessionProps = { pool: LessonWord[]; deck: LessonWord[]; progress: Record<string, WordProgress>; onAgain: () => void };
+type SessionProps = {
+  pool: LessonWord[];
+  deck: LessonWord[];
+  verbForms: Map<string, StoredForm[]>;
+  progress: Record<string, WordProgress>;
+  onAgain: () => void;
+};
 
-function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
+function ReviewSession({ pool, deck, verbForms, progress, onAgain }: SessionProps) {
   const p = usePalette();
   const { language } = useLanguage();
   const game = useGame();
@@ -77,7 +104,7 @@ function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
   const streak = useStreak();
   const myWords = useMyWords();
   // Built once, so a refresh of My words mid-round doesn't reshuffle the questions.
-  const [steps, setSteps] = useState<Step[]>(() => buildDailyReview(pool, deck, progress, language));
+  const [steps, setSteps] = useState<Step[]>(() => buildDailyReview(pool, deck, progress, language, verbForms));
   const [index, setIndex] = useState(0);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [stats, setStats] = useState<Stats>({ combo: 0, best: 0, right: 0, total: 0 });
@@ -85,7 +112,7 @@ function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
   const [showPull, setShowPull] = useState(false);
 
   // Answers go to the server as they happen. Listen & pick is recall; every other step picks from options.
-  const record = (right: boolean, word: LessonWord, kind: 'recognition' | 'recall' = 'recognition') => {
+  const record = (right: boolean, word: { id: string }, kind: 'recognition' | 'recall' = 'recognition') => {
     game.recordAnswer(word.id, right, kind);
     setStats((s) => {
       const combo = right ? s.combo + 1 : 0;
@@ -99,6 +126,7 @@ function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
     if (step.kind === 'gender') record(right, step.noun);
     else if (step.kind === 'listen') record(right, step.word, 'recall');
     else if (step.kind === 'meaning' || step.kind === 'pick') record(right, step.word);
+    else if (step.kind === 'conjugate') record(right, step.question.verb);
     if (!right && !step.retry && RetryKinds.includes(step.kind)) {
       setSteps((s) => [...s, { ...step, key: `${step.key}-retry`, retry: true }]);
     }
@@ -176,6 +204,7 @@ function ReviewSession({ pool, deck, progress, onAgain }: SessionProps) {
         {(step.kind === 'meaning' || step.kind === 'pick' || step.kind === 'listen') && (
           <ChoiceQuiz key={step.key} kind={step.kind} word={step.word} options={step.options} retry={step.retry} onAnswer={answer} onCantListen={() => setSteps((s) => withoutListening(s, index))} />
         )}
+        {step.kind === 'conjugate' && <ConjugatePick key={step.key} question={step.question} retry={step.retry} onAnswer={answer} />}
         {step.kind === 'gender' && <GenderPick key={step.key} noun={step.noun} indefinite={step.indefinite} ruleFirst={false} onAnswer={answer} />}
         {step.kind === 'match' && (
           <MatchPairs

@@ -6,6 +6,23 @@ export const Tenses: { id: Tense; label: string }[] = [
   { id: 'future', label: 'Future' },
 ];
 
+/** What Conjugate calls each tense stored in `verb_conjugations.tense`. A tense missing here shows its stored name. */
+const TenseNames: Record<string, string> = {
+  present: 'Present',
+  past: 'Past',
+  future: 'Future',
+  passe_compose: 'Passé composé',
+  perfekt: 'Perfekt',
+  praeteritum: 'Präteritum',
+  konjunktiv_ii: 'Konjunktiv II',
+};
+
+/** "passe_compose" → "Passé composé"; an unknown "plus_que_parfait" → "Plus que parfait". */
+export function tenseName(tense: string) {
+  const name = TenseNames[tense] ?? tense.replace(/_/g, ' ');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** How `verb_conjugations.person` names the six forms, in the order the card lists them. */
 export const PersonCodes = ['1sg', '2sg', '3sg', '1pl', '2pl', '3pl'] as const;
 export type PersonCode = (typeof PersonCodes)[number];

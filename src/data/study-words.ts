@@ -3,7 +3,7 @@ import type { Word } from '@/data/words';
 import { progressFor, type WordProgress } from '@/utils/word-progress';
 
 /** The Study hub exercises that quiz the learner's own words. `review` is the Daily Review's whole round (see `daily-review.ts`). */
-export type StudyExercise = 'flashcards' | 'matching' | 'gender' | 'review';
+export type StudyExercise = 'flashcards' | 'matching' | 'gender' | 'conjugate' | 'review';
 
 type Rule = {
   /** How many words a session asks. */
@@ -12,16 +12,19 @@ type Rule = {
   min?: number;
   /** No two words share a meaning, so every pair has one right answer. */
   distinctMeanings?: boolean;
-  /** With fewer words than `count`, ask each one twice (up to `count`) so a short session still has some practice. */
-  repeatToFill?: boolean;
+  /** With fewer words than `count`, ask each one up to this many times (up to `count`) so a short session still has some practice. */
+  repeatToFill?: number;
 };
 
 const Rules: Record<StudyExercise, Rule> = {
-  flashcards: { count: 10, repeatToFill: true },
+  flashcards: { count: 10, repeatToFill: 2 },
   matching: { count: 5, min: 2, distinctMeanings: true },
   gender: { count: 10 },
+  // Each question picks its own person and tense, so a verb can come up again and again. Mastered verbs still
+  // need their forms drilled, so they fill the round after the unmastered ones.
+  conjugate: { count: 10, min: 10, repeatToFill: 10 },
   // One word per question in `ReviewPlan`, match pairs included (a review asks each word once).
-  review: { count: 15, min: 4 },
+  review: { count: 17, min: 4 },
 };
 
 /** How many words a session of `exercise` asks at most. */
@@ -129,5 +132,5 @@ export function selectStudyWords<W extends Word>(
   const rest = shuffle(ranked.slice(0, focus ? rule.count - 1 : rule.count));
   const picks = focus ? [focus, ...rest] : rest;
   if (!rule.repeatToFill || picks.length === 0) return picks;
-  return Array.from({ length: Math.min(rule.count, picks.length * 2) }, (_, i) => picks[i % picks.length]);
+  return Array.from({ length: Math.min(rule.count, picks.length * rule.repeatToFill) }, (_, i) => picks[i % picks.length]);
 }

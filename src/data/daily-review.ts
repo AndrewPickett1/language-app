@@ -1,10 +1,13 @@
+import { buildConjugateRound } from '@/data/conjugate';
 import type { Language } from '@/data/languages';
 import { display, distractors, elides, gloss, isGendered, MatchPairs, shuffle, type LessonWord, type Step } from '@/data/lesson';
+import { Pronouns } from '@/data/pronouns';
 import { selectStudyWords } from '@/data/study-words';
+import type { StoredForm } from '@/utils/conjugations';
 import type { WordProgress } from '@/utils/word-progress';
 
 /** The exercises a Daily Review can use. Each is a lesson step type, drawn by the same components. */
-export type ReviewExercise = 'meaning' | 'listen' | 'gender' | 'pick' | 'match';
+export type ReviewExercise = 'meaning' | 'listen' | 'gender' | 'conjugate' | 'pick' | 'match';
 
 type Block = {
   exercise: ReviewExercise;
@@ -20,20 +23,24 @@ export const ReviewPlan: Block[] = [
   { exercise: 'meaning', count: 3 },
   { exercise: 'listen', count: 2 },
   { exercise: 'gender', count: 2 },
+  { exercise: 'conjugate', count: 2 },
   { exercise: 'pick', count: 3 },
   { exercise: 'match', count: MatchPairs },
 ];
 
 const AnyWord = () => true;
 
-/** Which words an exercise can ask. Gender needs a masculine or feminine noun. */
-const Fits: Record<ReviewExercise, (word: LessonWord) => boolean> = {
-  meaning: AnyWord,
-  listen: AnyWord,
-  gender: isGendered,
-  pick: AnyWord,
-  match: AnyWord,
-};
+/** Which words an exercise can ask. Gender needs a masculine or feminine noun, and Conjugate a verb with stored forms. */
+function fitsFor(verbForms: Map<string, StoredForm[]>): Record<ReviewExercise, (word: LessonWord) => boolean> {
+  return {
+    meaning: AnyWord,
+    listen: AnyWord,
+    gender: isGendered,
+    conjugate: (word) => word.type === 'Verb' && verbForms.has(word.id),
+    pick: AnyWord,
+    match: AnyWord,
+  };
+}
 
 /** A match finale needs at least this many pairs. */
 const MinPairs = 3;
@@ -42,12 +49,20 @@ const MinPairs = 3;
  * Plans one round of the Daily Review on the learner's own words (`pool`). `selectStudyWords` picks which
  * words come up (rusty, recently missed and weaker words first), and `ReviewPlan` decides the exercises and
  * their order. Every word is asked once per round (only a wrong answer brings it back, at the end), match
- * finale included. Exercises with rules (Gender) get their words first, the other questions share the rest,
+ * finale included. Exercises with rules (Gender, Conjugate) get their words first, the other questions share the rest,
  * then the match finale takes words no question asked. Any word still left over is asked in the first
  * exercise every word fits. A plan block with no words to ask is skipped.
- * `deck` is the language's whole word list, for wrong answers.
+ * `deck` is the language's whole word list, for wrong answers, and `verbForms` the stored forms of the learner's
+ * verbs (`fetchVerbForms`), for Conjugate. Without them the Conjugate block is skipped.
  */
-export function buildDailyReview(pool: LessonWord[], deck: LessonWord[], progress: Record<string, WordProgress>, language: Language): Step[] {
+export function buildDailyReview(
+  pool: LessonWord[],
+  deck: LessonWord[],
+  progress: Record<string, WordProgress>,
+  language: Language,
+  verbForms: Map<string, StoredForm[]>
+): Step[] {
+  const Fits = fitsFor(verbForms);
   const words = selectStudyWords('review', pool, progress);
   const used = new Set<string>();
   const unused = () => words.filter((w) => !used.has(w.id));
@@ -78,6 +93,12 @@ export function buildDailyReview(pool: LessonWord[], deck: LessonWord[], progres
   for (const block of ReviewPlan) {
     if (block.exercise === 'match') {
       if (pairs.length > 0) steps.push({ key: key('match'), kind: 'match', words: pairs });
+      continue;
+    }
+    if (block.exercise === 'conjugate') {
+      for (const question of buildConjugateRound(picked.get(block) ?? [], verbForms, Pronouns[language.code])) {
+        steps.push({ key: key('conjugate'), kind: 'conjugate', question });
+      }
       continue;
     }
     for (const word of shuffle(picked.get(block) ?? [])) {

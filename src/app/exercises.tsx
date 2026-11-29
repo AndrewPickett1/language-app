@@ -35,7 +35,7 @@ export default function ExercisesScreen() {
     { title: 'Explore', detail: 'Discover new words', fill: p.grape, art: <ExploreIcon line={p.line} />, href: '/explore' },
     { title: 'Spelling', detail: 'Type the word', fill: p.sunshine, art: <SpellingIcon line={p.line} /> },
     { title: 'Gender', detail: `${masc.charAt(0).toUpperCase() + masc.slice(1)} or ${fem}?`, fill: p.tangerine, art: <GenderArt masc={masc} fem={fem} />, href: '/gender' },
-    { title: 'Conjugate', detail: 'Verb drills', fill: p.leafSoft, art: <ConjugateIcon line={p.line} /> },
+    { title: 'Conjugate', detail: 'Verb drills', fill: p.leafSoft, art: <ConjugateIcon line={p.line} />, href: '/conjugate' },
   ];
   const rows = [exercises.slice(0, 2), exercises.slice(2, 4), exercises.slice(4, 6)];
 

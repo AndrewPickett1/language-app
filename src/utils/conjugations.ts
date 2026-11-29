@@ -40,6 +40,33 @@ async function load(word: Word): Promise<Conjugation | undefined> {
   return Object.keys(forms).length > 0 ? { forms } : undefined;
 }
 
+/** One stored row as it is, with the database's own tense name (`passe_compose`, `praeteritum`), which `Tenses` doesn't all cover. */
+export type StoredForm = { person: PersonCode; tense: string; form: string };
+
+/**
+ * Every stored form of each verb in `verbIds`, in one query, keyed by word id, for Conjugate. Verbs with no rows
+ * (or from the local deck, whose ids aren't numbers) are left out.
+ */
+export async function fetchVerbForms(verbIds: string[]): Promise<Map<string, StoredForm[]>> {
+  const ids = verbIds.filter((id) => /^\d+$/.test(id)).map(Number);
+  const byVerb = new Map<string, StoredForm[]>();
+  if (ids.length === 0) return byVerb;
+  const { data, error } = await supabase
+    .from('verb_conjugations')
+    .select('word_id, person, tense, form')
+    .in('word_id', ids)
+    .overrideTypes<(ConjugationRow & { word_id: number })[], { merge: false }>();
+  if (error) throw new Error(error.message);
+  for (const row of data) {
+    const form = row.form.trim();
+    if (!PersonCodes.includes(row.person as PersonCode) || !form) continue;
+    const id = String(row.word_id);
+    if (!byVerb.has(id)) byVerb.set(id, []);
+    byVerb.get(id)!.push({ person: row.person as PersonCode, tense: row.tense.trim().toLowerCase(), form });
+  }
+  return byVerb;
+}
+
 /** The verb's stored conjugation, undefined while loading, when it has none, or for a non-verb. */
 export function useConjugation(word: Word): Conjugation | undefined {
   const verb = word.type === 'Verb';
